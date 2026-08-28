@@ -1,0 +1,58 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Room {
+  id            String   @id @default(cuid())
+  code          String   @unique @db.VarChar(6)
+  name          String
+  ownerName     String
+  messageLifetime Int    @default(300) // seconds (default 5 minutes)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  expiresAt     DateTime // When room auto-deletes
+
+  participants  Participant[]
+  messages      Message[]
+
+  @@index([code])
+  @@index([expiresAt])
+}
+
+model Participant {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  displayName String
+  color     String   @default("#3b82f6")
+  joinedAt  DateTime @default(now())
+  lastSeen  DateTime @updatedAt
+
+  messages  Message[]
+
+  @@index([roomId])
+  @@unique([roomId, displayName])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  roomId      String
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId String
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  content     String   @db.Text
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime // When message auto-deletes
+
+  @@index([roomId])
+  @@index([participantId])
+  @@index([expiresAt])
+}
